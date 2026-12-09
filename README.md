@@ -1,24 +1,37 @@
 # Kahoot client (private gate)
 
-A password gate in front of [the X-Network Kahoot client](https://clients.x-network.lol/kahoot),
-with the same gate design and the same password as `blooket-play`.
+A password gate in front of [the X-Network Kahoot client](https://clients.x-network.lol/kahoot).
+It uses the same password, the same gate, and the same proxy as `xbot-gate`.
 
 ## How it works
 
-1. GitHub Pages serves `index.html` and `gate.js`.
-2. `gate.js` checks the password against a salted PBKDF2-SHA256 verifier (600,000
-   iterations). Only the salt and the hash are in this repository.
-3. After the password matches, a short warning step must be acknowledged.
-4. The page then loads `https://clients.x-network.lol/kahoot` in an iframe. That
-   origin sends no `X-Frame-Options` and no `frame-ancestors` rule, so it can be
-   framed as-is; no proxy is needed for the page itself.
-5. A successful unlock lasts for the tab's session.
+1. `index.html` is the gate. `gate.js` checks the password against a salted
+   PBKDF2-SHA256 verifier (600,000 rounds). Only the salt and the hash are in
+   this repository.
+2. A risk warning must be ticked before the page continues.
+3. The page registers `sw.js` (scope `classes/`) and asks it to unlock for 12
+   hours. The service worker is the proxy: it runs the Dynamic client on a Bare
+   v3 transport.
+4. The page then opens `classes/english/route?url=https://clients.x-network.lol/kahoot`.
+   Every request under that prefix is fetched through
+   `https://private-kahoot-bare.damonrosshutchins.workers.dev/` and returned as
+   if it came from this page, so the client's own API calls and cookies keep
+   working.
+5. The proxy only follows the hosts in `sw.js` (`ALLOWED_HOSTS`).
+
+## Files
+
+| File | Purpose |
+| --- | --- |
+| `index.html`, `gate.js` | the password gate and the warning step |
+| `config.js` | the page base and the Bare worker URL |
+| `sw.js` | the proxy: unlock state, routes, HTML rewrite |
+| `work/dynamic.*.js` | the Dynamic v3 proxy client (`services/dynamic` copy) |
+| `404.html` | deep-link fallback |
 
 ## Limits
 
-This is a client-side gate, not real access control. The files, the client URL
-and the client itself are public. The gate stops casual visitors only. The
-client may also call `x-network.lol` directly, so on a network that blocks that
-host it can load but fail to start.
+This is a client-side gate, not real access control. The files, the worker and
+the client itself are public. The gate stops casual visitors only.
 
 This project is not affiliated with Kahoot or X-Network.
